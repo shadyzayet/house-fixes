@@ -1,5 +1,6 @@
 import { EmailMessage } from 'cloudflare:email';
 import { createMimeMessage } from 'mimetext';
+import { queueAlert, flushOutbox, dailyReminders, normalizePhone, plainText, smsEnabled, SMS_CONSENT_TEXT } from './sms.js';
 
 // house-fixes: maintenance requests between tenant and landlord
 // Cloudflare Worker + D1 (data) + R2 (photos/videos)
@@ -130,6 +131,17 @@ async function addEvent(env, issueId, user, type, body, name) {
   const r = await env.DB.prepare(
     'INSERT INTO events (issue_id, author_role, author_name, type, body, created_at) VALUES (?,?,?,?,?,?) RETURNING id'
   ).bind(issueId, user ? user.role : 'system', name || 'System', type, body || '', nowIso()).first();
+  try {
+    const issue = await env.DB.prepare('SELECT title, priority FROM issues WHERE id = ?').bind(issueId).first();
+    const t = `"${issue.title}"`;
+    const who = name || 'House Fixes';
+    let line;
+    if (type === 'created') line = `${who} reported ${issue.priority === 'urgent' ? 'an URGENT' : 'a new'} issue: ${t}`;
+    else if (type === 'comment') line = body ? `${who} on ${t}: ${body.slice(0, 120)}` : `${who} added photos to ${t}`;
+    else line = `${user ? who + ': ' : ''}${plainText(body).replace(/^→ /, '')} — ${t}`;
+    const actorKey = user ? (user.role === 'landlord' ? 'landlord' : user.email) : null;
+    await queueAlert(env, actorKey, issueId, line);
+  } catch (e) { console.error('queue alert failed', e); }
   return r.id;
 }
 
@@ -306,6 +318,26 @@ export default {
         return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', url, 0) });
       }
 
+      // Text alerts: my phone number and opt-in
+      if (p === '/api/contact') {
+        const who = user.role === 'landlord' ? 'landlord' : user.email;
+        if (req.method === 'POST') {
+          const b = await readJson(req);
+          const phone = b.phone ? normalizePhone(b.phone) : null;
+          if (b.sms_on) {
+            if (!phone) return fail('Please enter a US mobile number, e.g. 650-555-1234');
+            if (!b.agree) return fail('Please tick the box to agree to receive texts');
+          }
+          await env.DB.prepare(
+            `INSERT INTO contacts (who, phone, sms_on, consent_at, consent_text, updated_at) VALUES (?,?,?,?,?,?)
+             ON CONFLICT(who) DO UPDATE SET phone = excluded.phone, sms_on = excluded.sms_on,
+               consent_at = COALESCE(excluded.consent_at, contacts.consent_at), consent_text = COALESCE(excluded.consent_text, contacts.consent_text), updated_at = excluded.updated_at`
+          ).bind(who, phone, b.sms_on ? 1 : 0, b.sms_on ? nowIso() : null, b.sms_on ? SMS_CONSENT_TEXT : null, nowIso()).run();
+        }
+        const c = await env.DB.prepare('SELECT phone, sms_on FROM contacts WHERE who = ?').bind(who).first();
+        return json({ phone: c?.phone || '', sms_on: !!c?.sms_on, consentText: SMS_CONSENT_TEXT, smsReady: smsEnabled(env) });
+      }
+
       // Landlord link management (tenants only)
       if (p === '/api/landlord-link') {
         if (user.role !== 'tenant') return fail('Not allowed', 403);
@@ -427,5 +459,11 @@ export default {
       console.error(e);
       return fail('Something went wrong: ' + e.message, 500);
     }
+  },
+
+  async scheduled(event, env, ctx) {
+    await handleMissedAppointments(env);
+    if (event.cron === env.DAILY_REMINDER_CRON) await dailyReminders(env, overdueFlags);
+    await flushOutbox(env);
   },
 };

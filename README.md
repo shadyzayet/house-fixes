@@ -57,7 +57,16 @@ Never set `DEV_MODE` on the live app.
 - Photos and videos up to 95 MB each (Cloudflare's free-plan upload limit is 100 MB).
 - iPhone HEVC videos (.mov) play on iPhone/Mac but may not play on some Android phones or Windows browsers.
 
+## Text alerts (SMS)
+- Each person turns texts on in Settings (tenants) or Text alerts (landlord): mobile number + consent checkbox.
+- Every action queues a line for everyone else who opted in. A cron job every 5 minutes sends one combined text per person
+  (it waits 2 minutes after the latest update so bursts become one text).
+- Daily 9 AM (Pacific) reminder when any issue is overdue.
+- Until Twilio is set up, nothing is sent (queued lines are marked `skipped-sms-not-configured`).
+- To switch on: add `TWILIO_FROM` to `[vars]` in wrangler.toml, and add secrets `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`
+  in Cloudflare → Workers → house-fixes → Settings → Variables and Secrets.
+- Privacy & SMS terms page (needed for carrier approval): `/privacy.html`
+
 ## Coming next
-- SMS alerts through Twilio (after carrier registration is approved)
 - PDF export of the full history
 - Automatic backups of database + all media

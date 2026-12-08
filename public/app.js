@@ -65,8 +65,7 @@ const prioBadge = (p) => p === 'normal' ? '' : `<span class="badge p-${p}">${p =
 // ---------- views ----------
 function renderNav() {
   if (!ME) { $nav.innerHTML = ''; return; }
-  $nav.innerHTML = (ME.role === 'tenant' ? `<a href="#/settings">Landlord link</a>` : `<span class="small">${esc(ME.name)}</span>`)
-    + `<button id="logout">Sign out</button>`;
+  $nav.innerHTML = `<a href="#/settings">${ME.role === 'tenant' ? 'Settings' : 'Text alerts'}</a><button id="logout">Sign out</button>`;
   document.getElementById('logout').onclick = async () => {
     if (ME.role === 'landlord' && !confirm('Signing out means you need the link from the tenant again. Sign out?')) return;
     await api('/api/logout', { method: 'POST' }); ME = null; location.hash = '#/'; route();
@@ -283,12 +282,14 @@ async function runAction(issue, action) {
 }
 
 async function viewSettings() {
-  if (ME.role !== 'tenant') { location.hash = '#/'; return; }
-  const { link } = await api('/api/landlord-link');
-  const smsBody = encodeURIComponent(`Hi, we now track house maintenance requests here. You can see each issue, propose repair times and comment — no login needed:\n${link}`);
-  $app.innerHTML = `
-    <p class="small"><a href="#/">← All issues</a></p>
-    <h1>Landlord link</h1>
+  const c = await api('/api/contact');
+  let landlordHtml = '';
+  let link = '';
+  if (ME.role === 'tenant') {
+    link = (await api('/api/landlord-link')).link;
+    const smsBody = encodeURIComponent(`Hi, we now track house maintenance requests here. You can see each issue, propose repair times and comment — no login needed:\n${link}`);
+    landlordHtml = `
+    <h2>Landlord link</h2>
     <div class="card">
       <p class="small muted">Anyone with this link can see the issues and act as the landlord. Only share it with your landlord.</p>
       <div class="linkbox">${esc(link)}</div>
@@ -302,11 +303,45 @@ async function viewSettings() {
       <p class="small muted">Use this if the link was shared by mistake. The old link stops working and the landlord is signed out.</p>
       <button class="btn danger" id="regen">Replace link</button>
     </div>`;
-  document.getElementById('copy').onclick = async () => { await navigator.clipboard.writeText(link); toast('Copied'); };
-  document.getElementById('regen').onclick = async () => {
-    if (!confirm('Replace the landlord link? The old one will stop working.')) return;
-    await api('/api/landlord-link', { method: 'POST' }); toast('New link created'); viewSettings();
+  }
+  $app.innerHTML = `
+    <p class="small"><a href="#/">← All issues</a></p>
+    <h1>${ME.role === 'tenant' ? 'Settings' : 'Text alerts'}</h1>
+    <h2>${ME.role === 'tenant' ? 'My text alerts' : 'Get text alerts'}</h2>
+    <form id="sf" class="card">
+      <p class="small muted">Get a text when something changes on an issue (new issue, comment, repair time, status) and a daily reminder if something is overdue.</p>
+      ${c.smsReady ? '' : '<p class="note small">Texting is not switched on yet. You can save your number now; texts start once it is ready.</p>'}
+      <label for="ph">Mobile number (US)</label>
+      <input type="text" id="ph" inputmode="tel" autocomplete="tel" placeholder="650-555-1234" value="${esc(c.phone)}">
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:16px;margin-top:14px">
+        <input type="checkbox" id="ag" style="width:24px;height:24px;flex:none;margin-top:2px" ${c.sms_on ? 'checked' : ''}>
+        <span>${esc(c.consentText)} <a href="/privacy.html" target="_blank">Privacy &amp; terms</a></span>
+      </label>
+      <div class="actions">
+        <button class="btn" id="on">${c.sms_on ? 'Save' : 'Turn on texts'}</button>
+        <button class="btn alt" type="button" id="off" ${c.sms_on ? '' : 'disabled'}>Turn off</button>
+      </div>
+      <p class="small muted" style="margin-top:10px">Status: <b>${c.sms_on ? 'Texts ON to ' + esc(c.phone) : 'Texts off'}</b></p>
+    </form>
+    ${landlordHtml}`;
+  document.getElementById('sf').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/contact', { method: 'POST', body: { phone: document.getElementById('ph').value, sms_on: true, agree: document.getElementById('ag').checked } });
+      toast('Text alerts on'); viewSettings();
+    } catch (err) { toast(err.message); }
   };
+  document.getElementById('off').onclick = async () => {
+    await api('/api/contact', { method: 'POST', body: { phone: document.getElementById('ph').value, sms_on: false } });
+    toast('Text alerts off'); viewSettings();
+  };
+  if (ME.role === 'tenant') {
+    document.getElementById('copy').onclick = async () => { await navigator.clipboard.writeText(link); toast('Copied'); };
+    document.getElementById('regen').onclick = async () => {
+      if (!confirm('Replace the landlord link? The old one will stop working.')) return;
+      await api('/api/landlord-link', { method: 'POST' }); toast('New link created'); viewSettings();
+    };
+  }
 }
 
 // ---------- router ----------

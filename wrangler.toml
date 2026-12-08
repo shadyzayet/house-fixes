@@ -23,6 +23,16 @@ MAIL_FROM = "login@mail.keaneyphotos.com"
 URGENT_UNSEEN_HOURS = "24"
 UNSCHEDULED_DAYS = "7"
 CHECK_FIX_DAYS = "3"
+SITE_URL = "https://house-fixes.shadyzayet.workers.dev"
+# Daily overdue reminder: 17:00 UTC = 9 AM Pacific (8 AM in summer). Must match the second cron below.
+DAILY_REMINDER_CRON = "0 17 * * *"
+# SMS (Twilio). Set when the toll-free number is approved:
+#   TWILIO_FROM = "+18885551234"            (add here, it's not secret)
+#   npx wrangler secret put TWILIO_ACCOUNT_SID   (or Cloudflare dashboard -> Settings -> Variables and Secrets)
+#   npx wrangler secret put TWILIO_AUTH_TOKEN
+
+[triggers]
+crons = ["*/5 * * * *", "0 17 * * *"]
 
 [[d1_databases]]
 binding = "DB"

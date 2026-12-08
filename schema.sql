@@ -75,3 +75,22 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- SMS alerts
+CREATE TABLE IF NOT EXISTS contacts (
+  who TEXT PRIMARY KEY,                           -- tenant email, or 'landlord'
+  phone TEXT,
+  sms_on INTEGER NOT NULL DEFAULT 0,
+  consent_at TEXT,                                -- when they ticked "I agree to receive texts"
+  consent_text TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  who TEXT NOT NULL,
+  issue_id INTEGER,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  sent_at TEXT,
+  status TEXT
+);
