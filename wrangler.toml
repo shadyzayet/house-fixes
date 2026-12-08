@@ -14,9 +14,9 @@ directory = "./public"
 APP_NAME = "House Fixes"
 # Emails allowed to sign in as tenant (comma separated).
 # Each one must also be a verified address in Cloudflare Email Routing -> Destination addresses.
-TENANT_EMAILS = "sramadan@yangond2d.com"
+TENANT_EMAILS = "sramadan@yangond2d.com,stein_lindsay@yahoo.com"
 # Optional display names: "email:Name,email:Name"
-TENANT_NAMES = "sramadan@yangond2d.com:Shady"
+TENANT_NAMES = "sramadan@yangond2d.com:Shady,stein_lindsay@yahoo.com:Lindsay"
 LANDLORD_NAME = "Landlord"
 MAIL_FROM = "login@mail.keaneyphotos.com"
 # Overdue rules
