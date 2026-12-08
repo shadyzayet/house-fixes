@@ -1,6 +1,6 @@
 import { EmailMessage } from 'cloudflare:email';
 import { createMimeMessage } from 'mimetext';
-import { queueAlert, flushOutbox, dailyReminders, normalizePhone, plainText, smsEnabled, SMS_CONSENT_TEXT } from './sms.js';
+import { queueAlert, flushOutbox, dailyReminders, normalizePhone, plainText, smsEnabled, SMS_CONSENT_TEXT, SMS_CONFIRM_TEXT } from './sms.js';
 
 // house-fixes: maintenance requests between tenant and landlord
 // Cloudflare Worker + D1 (data) + R2 (photos/videos)
@@ -323,6 +323,7 @@ export default {
         const who = user.role === 'landlord' ? 'landlord' : user.email;
         if (req.method === 'POST') {
           const b = await readJson(req);
+          const before = await env.DB.prepare('SELECT phone, sms_on FROM contacts WHERE who = ?').bind(who).first();
           const phone = b.phone ? normalizePhone(b.phone) : null;
           if (b.sms_on) {
             if (!phone) return fail('Please enter a US mobile number, e.g. 650-555-1234');
@@ -333,6 +334,12 @@ export default {
              ON CONFLICT(who) DO UPDATE SET phone = excluded.phone, sms_on = excluded.sms_on,
                consent_at = COALESCE(excluded.consent_at, contacts.consent_at), consent_text = COALESCE(excluded.consent_text, contacts.consent_text), updated_at = excluded.updated_at`
           ).bind(who, phone, b.sms_on ? 1 : 0, b.sms_on ? nowIso() : null, b.sms_on ? SMS_CONSENT_TEXT : null, nowIso()).run();
+          // Newly turned on (or new number): send the opt-in confirmation text
+          if (b.sms_on && (!before || !before.sms_on || before.phone !== phone)) {
+            await env.DB.prepare("DELETE FROM outbox WHERE who = ? AND sent_at IS NULL AND body = ?").bind(who, SMS_CONFIRM_TEXT).run();
+            await env.DB.prepare('INSERT INTO outbox (who, issue_id, body, created_at) VALUES (?,?,?,?)')
+              .bind(who, null, SMS_CONFIRM_TEXT, new Date(Date.now() - 5 * 60e3).toISOString()).run();
+          }
         }
         const c = await env.DB.prepare('SELECT phone, sms_on FROM contacts WHERE who = ?').bind(who).first();
         return json({ phone: c?.phone || '', sms_on: !!c?.sms_on, consentText: SMS_CONSENT_TEXT, smsReady: smsEnabled(env) });
