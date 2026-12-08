@@ -107,14 +107,15 @@ async function viewList() {
     all: () => true,
   };
   const names = { active: 'Active', attention: 'Needs attention', closed: 'Closed', all: 'All' };
+  const order = ['attention', 'active', 'closed', 'all'];
   const shown = issues.filter(groups[FILTER]);
   const prioOrder = { urgent: 0, normal: 1, low: 2 };
   if (FILTER !== 'closed' && FILTER !== 'all') shown.sort((a, b) => prioOrder[a.priority] - prioOrder[b.priority] || b.id - a.id);
 
   $app.innerHTML = `
     <h1>${ME.role === 'landlord' ? 'Maintenance requests' : 'Our house issues'}</h1>
-    <div class="filters">${Object.keys(names).map((k) =>
-      `<button class="chip ${k === FILTER ? 'on' : ''}" data-f="${k}">${names[k]} (${issues.filter(groups[k]).length})</button>`).join('')}</div>
+    <div class="filters">${order.map((k) =>
+      `<button class="chip ${k === FILTER ? 'on' : ''}" data-f="${k}">${names[k]}<span class="n">${issues.filter(groups[k]).length}</span></button>`).join('')}</div>
     ${shown.length ? shown.map((i) => `
       <a class="card" href="#/i/${i.id}">
         <div class="row spread"><span class="title">${esc(i.title)}</span><span class="row">${prioBadge(i.priority)}${statusBadge(i)}</span></div>

@@ -285,8 +285,8 @@ export default {
         await env.DB.prepare('INSERT INTO login_tokens (token_hash, email, expires_at) VALUES (?,?,?)')
           .bind(await sha256(t), e, addMs(LOGIN_LINK_MINUTES * 6e4)).run();
         const link = `${url.origin}/auth?t=${t}`;
+        if (env.DEV_MODE === '1') return json({ ...msg, devLink: link }); // local testing only
         const sent = await sendLoginEmail(env, e, link);
-        if (!sent && env.DEV_MODE === '1') return json({ ...msg, devLink: link });
         if (!sent) return fail('Could not send the email. The address must be verified in Cloudflare Email Routing → Destination addresses.', 500);
         return json(msg);
       }
