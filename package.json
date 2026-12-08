@@ -1,3 +1,17 @@
-{ "name": "house-fixes", "private": true, "type": "module",
-  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "db:init": "wrangler d1 execute house-fixes --remote --file schema.sql", "db:init:local": "wrangler d1 execute house-fixes --local --file schema.sql" },
-  "devDependencies": { "wrangler": "^4" } }
+{
+  "name": "house-fixes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute house-fixes --remote --file schema.sql",
+    "db:init:local": "wrangler d1 execute house-fixes --local --file schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  },
+  "dependencies": {
+    "mimetext": "^3.0.27"
+  }
+}

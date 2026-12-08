@@ -1,30 +1,38 @@
 name = "house-fixes"
 main = "src/index.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
 
 [assets]
 directory = "./public"
 
 [vars]
 APP_NAME = "House Fixes"
-# Emails allowed to sign in as tenant (comma separated)
+# Emails allowed to sign in as tenant (comma separated).
+# Each one must also be a verified address in Cloudflare Email Routing -> Destination addresses.
 TENANT_EMAILS = "sramadan@yangond2d.com"
 # Optional display names: "email:Name,email:Name"
 TENANT_NAMES = "sramadan@yangond2d.com:Shady"
 LANDLORD_NAME = "Landlord"
-MAIL_FROM = "House Fixes <login@YOUR-DOMAIN.com>"
+MAIL_FROM = "login@mail.keaneyphotos.com"
 # Overdue rules
 URGENT_UNSEEN_HOURS = "24"
 UNSCHEDULED_DAYS = "7"
 CHECK_FIX_DAYS = "3"
-# Secret (set with: npx wrangler secret put RESEND_API_KEY)
-# RESEND_API_KEY
 
 [[d1_databases]]
 binding = "DB"
 database_name = "house-fixes"
-database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+database_id = "266b6eec-3123-4af7-aa74-336cb33341db"
 
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "house-fixes-media"
+
+# Sign-in emails go out through Cloudflare Email Routing (same as health-log)
+[[send_email]]
+name = "MAIL"

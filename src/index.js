@@ -1,3 +1,6 @@
+import { EmailMessage } from 'cloudflare:email';
+import { createMimeMessage } from 'mimetext';
+
 // house-fixes: maintenance requests between tenant and landlord
 // Cloudflare Worker + D1 (data) + R2 (photos/videos)
 
@@ -101,20 +104,25 @@ async function landlordToken(env) {
   return t;
 }
 
-// ---------- email login ----------
+// ---------- email login (Cloudflare Email Routing, same as health-log) ----------
 async function sendLoginEmail(env, email, link) {
-  if (!env.RESEND_API_KEY) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from: env.MAIL_FROM,
-      to: [email],
-      subject: `Sign in to ${env.APP_NAME || 'House Fixes'}`,
-      html: `<p>Tap to sign in (link works for ${LOGIN_LINK_MINUTES} minutes, one time):</p><p><a href="${link}">Sign in</a></p><p>If you didn't ask for this, ignore this email.</p>`,
-    }),
+  if (!env.MAIL) return false;
+  const app = env.APP_NAME || 'House Fixes';
+  const msg = createMimeMessage();
+  msg.setSender({ name: app, addr: env.MAIL_FROM });
+  msg.setRecipient(email);
+  msg.setSubject(`Sign in to ${app}`);
+  msg.addMessage({
+    contentType: 'text/plain',
+    data: `Tap this link to sign in to ${app} (works once, for ${LOGIN_LINK_MINUTES} minutes):\n\n${link}\n\nIf you didn't ask for this, ignore this email.`,
   });
-  return r.ok;
+  try {
+    await env.MAIL.send(new EmailMessage(env.MAIL_FROM, email, msg.asRaw()));
+    return true;
+  } catch (e) {
+    console.error('login email failed', e);
+    return false;
+  }
 }
 
 // ---------- issue logic ----------
@@ -279,7 +287,7 @@ export default {
         const link = `${url.origin}/auth?t=${t}`;
         const sent = await sendLoginEmail(env, e, link);
         if (!sent && env.DEV_MODE === '1') return json({ ...msg, devLink: link });
-        if (!sent) return fail('Could not send the email. Check the email settings (RESEND_API_KEY, MAIL_FROM).', 500);
+        if (!sent) return fail('Could not send the email. The address must be verified in Cloudflare Email Routing → Destination addresses.', 500);
         return json(msg);
       }
 

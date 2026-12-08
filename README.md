@@ -31,42 +31,16 @@ Open → Seen → Scheduled → Fixed, please check → Done
 - **Landlord**: opens the private link from the "Landlord link" page. No account.
   "Replace link" kills the old link and signs the landlord out.
 
-## Setup (one time)
+## Setup (already done)
 
-You need Node.js 18+ and your Cloudflare account.
+- D1 database `house-fixes` (ID in `wrangler.toml`), tables from `schema.sql`
+- R2 bucket `house-fixes-media`
+- Deploys automatically from GitHub (`main` branch) through Cloudflare Workers Builds
+- Sign-in emails go out through Cloudflare Email Routing from `login@mail.keaneyphotos.com`, the same way health-log sends alerts
 
-```bash
-npm install
-npx wrangler login
-
-# 1. Database
-npx wrangler d1 create house-fixes
-#    -> copy the database_id it prints into wrangler.toml
-npm run db:init
-
-# 2. Photo/video storage
-npx wrangler r2 bucket create house-fixes-media
-
-# 3. Edit wrangler.toml [vars]
-#    TENANT_EMAILS = "you@..., spouse@..."
-#    TENANT_NAMES  = "you@...:Shady,spouse@...:Name"
-#    MAIL_FROM     = "House Fixes <login@your-domain.com>"
-
-# 4. Email for sign-in links (Resend, free tier)
-#    - sign up at resend.com, add and verify your domain (DNS records)
-#    - create an API key, then:
-npx wrangler secret put RESEND_API_KEY
-
-# 5. Deploy
-npm run deploy
-```
-
-Open the `*.workers.dev` URL it prints (or add a custom domain in the Cloudflare dashboard),
-sign in, go to **Landlord link**, and text it to your landlord.
-
-### Deploy from GitHub instead
-Push this folder to a new GitHub repo, then in Cloudflare: Workers & Pages → Create → Import a repository.
-Keep the same `wrangler.toml`. Set `RESEND_API_KEY` under the Worker's Settings → Variables and Secrets.
+### Adding a tenant (e.g. spouse)
+1. Cloudflare dashboard → keaneyphotos.com → Email → Email Routing → Destination addresses → Add the email. They click the verification link Cloudflare sends.
+2. Add the email to `TENANT_EMAILS` (and a name in `TENANT_NAMES`) in `wrangler.toml`, then push.
 
 ## Try it on your computer first
 
@@ -76,7 +50,7 @@ npm run db:init:local
 npx wrangler dev --var DEV_MODE:1
 ```
 
-With `DEV_MODE` on and no Resend key, the sign-in link shows on screen instead of being emailed.
+With `DEV_MODE` on (locally there is no email service), the sign-in link shows on screen instead of being emailed.
 Never set `DEV_MODE` on the live app.
 
 ## Limits in this version
