@@ -1,0 +1,30 @@
+name = "house-fixes"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./public"
+
+[vars]
+APP_NAME = "House Fixes"
+# Emails allowed to sign in as tenant (comma separated)
+TENANT_EMAILS = "sramadan@yangond2d.com"
+# Optional display names: "email:Name,email:Name"
+TENANT_NAMES = "sramadan@yangond2d.com:Shady"
+LANDLORD_NAME = "Landlord"
+MAIL_FROM = "House Fixes <login@YOUR-DOMAIN.com>"
+# Overdue rules
+URGENT_UNSEEN_HOURS = "24"
+UNSCHEDULED_DAYS = "7"
+CHECK_FIX_DAYS = "3"
+# Secret (set with: npx wrangler secret put RESEND_API_KEY)
+# RESEND_API_KEY
+
+[[d1_databases]]
+binding = "DB"
+database_name = "house-fixes"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "house-fixes-media"
