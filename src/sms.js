@@ -84,7 +84,9 @@ export async function flushOutbox(env) {
     if (rows.length > 4) lines.push(`• …and ${rows.length - 4} more`);
     const issueIds = [...new Set(rows.map((r) => r.issue_id).filter(Boolean))];
     const link = issueIds.length === 1 ? `${site}/#/i/${issueIds[0]}` : `${site}/`;
-    const text = `House Fixes:\n${lines.join('\n')}\n${link}`.slice(0, 600);
+    // Keep to plain GSM characters: one fancy character (•, —, emoji) makes every part of the text cost ~2x more
+    const gsm = (t) => t.replace(/[•]/g, '-').replace(/[—–]/g, '-').replace(/…/g, '...').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/→ ?/g, '');
+    const text = gsm(`House Fixes:\n${lines.join('\n')}\n${link}`).slice(0, 600);
     try {
       await twilioSend(env, rows[0].phone, text);
       await mark('sent');
